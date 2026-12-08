@@ -320,7 +320,7 @@ Or even: **is there a need to test significance at all?**
 We'll talk through a few different approaches (and why you should avoid some of them!):
 
 - Bootstrapping
-- Why you should avoid LRTs and AIC/BIC values
+- Why you should avoid LRTs
 - Not testing at all
 
 ### Best method: Bootstrapping
@@ -354,28 +354,24 @@ pbkrtest::PBmodcomp(lme_sleep, lme_sleep_intercepts, seed = 20)
 
 Once again, you may get a long list of warnings as it simulates and fits models to a bunch of different datasets.
 
-### LRTs and AIC/BIC values
+### Avoid using LRTs
 
-You will often see people using LRTs for random effects, in the same manner they do for fixed effects.
-
-Some researchers also use model comparison procedures, such as stepwise elimination, to decide whether or not to keep or drop certain random effects from their models; they leverage the fact that the `anova` function automatically provides Akaike information criterion (AIC) and Bayesian information criterion (BIC) values for the different nested models.
-
-The approach they take is to fit two models, one with and one without the random effect of interest, and then use the `anova` function to perform the LRT, or extract the AIC/BIC values to compare.
+You will often see people using LRTs for random effects, in the same manner they do for fixed effects. The approach they take is to fit two models, one with and one without the random effect of interest, and then use the `anova` function to perform the LRT.
 
 However, this approach is **not recommended**.
 
-The short version is that LRTs and the calculation of AIC/BIC values doesn't work for random effects very well, as certain key assumptions are not met.
+The short version is that LRTs don't work for random effects very well, as certain key assumptions are not met. Unfortunately, people often don't realise this, and go ahead and perform them anyway.
 
 If you want a bit more detail/the long version, some of the maths is discussed in the drop-down below.
 
 ::: {.callout-warning collapse="true"}
-#### The major caveat with LRTs and AIC/BIC for random effects
+#### The major caveat with LRTs for random effects
 
 Though you'll see LRTs used often for random effects, *technically* this doesn't provide great estimates.
 
 When we run such a test, we're essentially asking whether the variance of our chosen random effect is equal to zero (i.e., our null hypothesis is $\sigma^2 = 0$). But, as a statistician might point out, 0 is "on the boundary of the feasible space" - in other words, 0 is the lowest possible value that the variance could ever be.
 
-Because of this, the various approximations to distributions that we rely on for the maths of an LRT to work, break down (for more reading, you can Google "Wilks' theorem"). The result is that the p-values calculated for LRTs are very conservative, i.e., too large/strict. The AIC/BIC values are subject to this same issue.
+Because of this, the various approximations to distributions that we rely on for the maths of an LRT to work, break down (for more reading, you can Google "Wilks' theorem"). The result is that the p-values calculated for LRTs are very conservative, i.e., too large/strict.
 
 In the simplest case, testing simple random effects one at a time, the p-value is approximately twice as large as it should be. And the problem gets worse when testing multiple correlated random effects (see bonus materials for more info on these correlations).
 
@@ -388,7 +384,7 @@ This might seem like a bit of an odd concept, especially placed where it is at t
 
 And of course, we're not advocating for throwing all the possible random effects into an overly complicated model and just accepting whatever numbers fall out. You're still aiming for parsimony, and your model should still represent what's actually going on in your experimental design.
 
-But, many people - including those with far more experience in mixed models than us - argue that you shouldn't drop a random effect simply because a p-value or AIC/BIC value tells you so. If that random effect is truly important in representing the design and structure of your dataset, then your model is better served by containing it. 
+But, many people - including those with far more experience in mixed models than us - argue that you shouldn't drop a random effect simply because a p-value (or even an AIC/BIC value) tells you so. If that random effect is truly important in representing the design and structure of your dataset, then your model is better served by containing it. 
 
 In other words, it's meaningful because of the experimental design, not because of the numbers that come out of your model.
 
@@ -575,7 +571,7 @@ ggplot(dragons, aes(x = wingspan, y = intelligence, colour = scales)) +
 
 What about the random effects, then?
 
-Let's see first - just for interest - what it would have looked like if we'd tested them with LRTs (and AIC/BIC). Remember that this approach is not recommended.
+Let's see first - just for interest - what it would have looked like if we'd tested them with LRTs. Remember that this approach is not recommended.
 
 ::: {.panel-tabset group="language"}
 ## R
@@ -601,9 +597,13 @@ anova(lme_dragons, lme_dragons_dropslope)
 
 These results would seem to suggest that the random slopes are significant, but the random intercepts are not. 
 
-This is borne out by the change in information criteria values. When we remove `1|mountain`, both AIC and BIC decrease (by 3.9 and 10.5 respectively), suggesting improvement in the model quality - remember that lower values are better for these criteria. In contrast, when we remove `wingspan|mountain`, both AIC and BIC increase by a large amount (by 90.1 and 83.5 respectively), suggesting we have worsened the quality of the model.
+::: {.callout-note collapse="true"}
+#### Although we haven't discussed them so far...
 
-But, we know that the LRT p-values and AIC/BIC values for random effects aren't always great, so let's compare to a parametric bootstrap just to be sure.
+... we could also note that this is borne out by the change in information criteria values. When we remove `1|mountain`, both AIC and BIC decrease (by 3.9 and 10.5 respectively), suggesting improvement in the model quality - remember that lower values are better for these criteria. In contrast, when we remove `wingspan|mountain`, both AIC and BIC increase by a large amount (by 90.1 and 83.5 respectively), suggesting we have worsened the quality of the model.
+:::
+
+But, we know that the LRT p-values for random effects aren't trustworthy, so let's compare to a parametric bootstrap just to be sure.
 
 ::: {.panel-tabset group="language"}
 ## R
@@ -685,8 +685,7 @@ If you're interested in doing further reading on the different methods for signi
 
 - Calculating p-values for mixed effects models is tricky, and must be done differently to a standard linear model, because there is no precise number of degrees of freedom
 - For fixed effects, p-values can be calculated using F-tests with approximations of degrees of freedom, likelihood ratio tests, t-to-z approximations or bootstrapping
-- For random effects, options are more limited to likelihood ratio tests or bootstrapping methods
+- For random effects, options are more limited to bootstrapping methods only
 - AIC/BIC values and stepwise elimination procedures can also be used to provide information about fixed and/or random effects in a linear mixed model, and to aid with model comparison
-- Likelihood ratio tests and AIC/BIC values in particular rely heavily on the concept of deviance (goodness-of-fit)
 :::
 
