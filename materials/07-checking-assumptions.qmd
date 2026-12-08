@@ -17,6 +17,7 @@ library(see)
 #| echo: false
 #| message: false
 #| results: hide
+#| warning: false
 source(file = "setup_files/setup.R")
 ```
 

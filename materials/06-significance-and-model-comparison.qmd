@@ -14,6 +14,7 @@ library(broom.mixed)
 #| echo: false
 #| message: false
 #| results: hide
+#| warning: false
 source(file = "setup_files/setup.R")
 ```
 
@@ -316,79 +317,17 @@ Perhaps a better way to think about it is: **is my model better with or without 
 
 Or even: **is there a need to test significance at all?**
 
-We'll talk through a few different approaches:
+We'll talk through a few different approaches (and why you should avoid some of them!):
 
-- Using LRTs (with caveats)
-- Using AIC/BIC (also with caveats)
 - Bootstrapping
+- Why you should avoid LRTs and AIC/BIC values
 - Not testing at all
 
-### Method 1: Using LRTs
-
-The most common method that you'll see used for judging whether random effects improve a model is the trusty LRT.
-
-::: {.callout-warning collapse="true"}
-#### The major caveat with LRTs for random effects
-
-Though you'll see LRTs used often for random effects, *technically* this doesn't provide great estimates.
-
-When we run such a test, we're essentially asking whether the variance of our chosen random effect is equal to zero (i.e., our null hypothesis is $\sigma^2 = 0$). But, as a statistican might point out, 0 is "on the boundary of the feasible space" - in other words, 0 is the lowest possible value that the variance could ever be.
-
-Because of this, the various approximations to distributions that we rely on for the maths of an LRT to work, kind of break down. The result is that the p-values calculated for LRTs are very conservative, i.e., too large/strict.
-
-In the simplest case, testing simple random effects one at a time, the p-value is approximately twice as large as it should be. And the problem gets worse when testing multiple correlated random effects (see bonus materials for more info on these correlations).
-
-This doesn't stop people using them for this purpose, and it doesn't have to stop you. But it's something you should really be aware of if you choose this method.
-:::
-
-The approach is much the same as for fixed effects: construct two nested models, with and without the effect of interest. 
-
-Then, use the `anova` function to perform the LRT.
-
-::: {.panel-tabset group="language"}
-## R
-```{r compare_random_slopes_lrt}
-lme_sleep_intercepts <- lmer(Reaction ~ Days + (1|Subject),
-                   data = sleepstudy)
-
-anova(lme_sleep, lme_sleep_intercepts)
-```
-:::
-
-Once again, there is a significant difference between the two models, as seen by our small p-value. This tells us that the random slopes of `Days|Subject` is meaningful, and makes a difference in our model.
-
-You can even use the `anova` function to compare models with and without random effects entirely, i.e., compare a linear mixed model to a linear model. 
-
-::: {.panel-tabset group="language"}
-## R
-```{r compare_mixed_vs_linear}
-lm_sleep <- lm(Reaction ~ Days, data = sleepstudy)
-
-anova(lme_sleep, lm_sleep)
-```
-:::
-
-Make sure you call the linear mixed model (i.e., the more complex model) first, because you will get an error if you put the two models the wrong way around here.
-
-### Method 2: AIC/BIC values
-
-Some researchers use model comparison procedures, such as stepwise elimination, to decide whether or not to keep or drop certain random effects from their models.
-
-As you may have noticed in the outputs from all of the LRTs above, the `anova` function automatically provides Akaike information criterion (AIC) and Bayesian information criterion (BIC) values for the different nested models.
-
-For instance, when comparing `lm_sleep` and `lme_sleep` above, we can see that the linear model has larger AIC/BIC values (and greater deviance, i.e., worse goodness-of-fit) than the linear mixed model with our random slopes & intercepts in it.
-
-::: {.callout-warning collapse="true"}
-#### The same caveat as with LRTs
-
-Using AIC/BIC to make decisions about random effects is subject to **the same caveat as for LRTs**: the values you get for these information criteria end up being overly conservative.
-
-In other words, AIC/BIC values can give an underestimation of the importance or use of a random effect in a linear mixed model, perhaps leading you to drop it even if it's helpful.
-:::
-
-### Method 3: Bootstrapping
+### Best method: Bootstrapping
 
 As we did above for the fixed effects, we can use parametric bootstrapping to investigate random effects.
+
+This is the **only recommended method** for testing random effects.
 
 It works in exactly the same way: feed in two models, one with and one without the random effect that you're interested in testing, and don't forget to pick a value to set the seed.
 
@@ -415,7 +354,35 @@ pbkrtest::PBmodcomp(lme_sleep, lme_sleep_intercepts, seed = 20)
 
 Once again, you may get a long list of warnings as it simulates and fits models to a bunch of different datasets.
 
-### Method 4: Not testing at all
+### LRTs and AIC/BIC values
+
+You will often see people using LRTs for random effects, in the same manner they do for fixed effects.
+
+Some researchers also use model comparison procedures, such as stepwise elimination, to decide whether or not to keep or drop certain random effects from their models; they leverage the fact that the `anova` function automatically provides Akaike information criterion (AIC) and Bayesian information criterion (BIC) values for the different nested models.
+
+The approach they take is to fit two models, one with and one without the random effect of interest, and then use the `anova` function to perform the LRT, or extract the AIC/BIC values to compare.
+
+However, this approach is **not recommended**.
+
+The short version is that LRTs and the calculation of AIC/BIC values doesn't work for random effects very well, as certain key assumptions are not met.
+
+If you want a bit more detail/the long version, some of the maths is discussed in the drop-down below.
+
+::: {.callout-warning collapse="true"}
+#### The major caveat with LRTs and AIC/BIC for random effects
+
+Though you'll see LRTs used often for random effects, *technically* this doesn't provide great estimates.
+
+When we run such a test, we're essentially asking whether the variance of our chosen random effect is equal to zero (i.e., our null hypothesis is $\sigma^2 = 0$). But, as a statistician might point out, 0 is "on the boundary of the feasible space" - in other words, 0 is the lowest possible value that the variance could ever be.
+
+Because of this, the various approximations to distributions that we rely on for the maths of an LRT to work, break down (for more reading, you can Google "Wilks' theorem"). The result is that the p-values calculated for LRTs are very conservative, i.e., too large/strict. The AIC/BIC values are subject to this same issue.
+
+In the simplest case, testing simple random effects one at a time, the p-value is approximately twice as large as it should be. And the problem gets worse when testing multiple correlated random effects (see bonus materials for more info on these correlations).
+
+This doesn't stop people using them for this purpose. However, it should stop you, since you now know better ;)
+:::
+
+### Should we test at all?
 
 This might seem like a bit of an odd concept, especially placed where it is at the end of a page all about significance testing.
 
@@ -466,7 +433,7 @@ Use likelihood ratio tests to assess:
 
 If you're feeling adventurous, you can also:
 
-- use LRTs, AIC and/or bootstrapping to assess the random effects, and compare the results
+- use bootstrapping to assess the random effects, and compare the results
 - use other methods to assess the significance of the fixed effects, and compare the results
 
 ::: {.callout-answer}
@@ -608,7 +575,7 @@ ggplot(dragons, aes(x = wingspan, y = intelligence, colour = scales)) +
 
 What about the random effects, then?
 
-Let's test them first with LRTs (and AIC/BIC).
+Let's see first - just for interest - what it would have looked like if we'd tested them with LRTs (and AIC/BIC). Remember that this approach is not recommended.
 
 ::: {.panel-tabset group="language"}
 ## R
@@ -703,7 +670,7 @@ Compare and contrast the results from likelihood ratio test and other methods, t
 
 There's no worked answer for this exercise, but you can use the code from the `sleepstudy` and `dragons` examples to scaffold your work.
 
-Consider also the random intercepts. If an LRT or bootstrap indicated that the random effect wasn't significant, would you drop the intercepts from the model? Why/why not? Feel free to chat to a neighbour or trainer to help make your decision.
+Consider also the random intercepts. If a bootstrap indicated that the random effect wasn't significant, would you drop the intercepts from the model? Why/why not? Feel free to chat to a neighbour or trainer to help make your decision.
 
 :::
 
